@@ -112,6 +112,7 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
+        <a id="admin-link" href="admin.html" class="hidden px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition">Admin</a>
         <button type="button" onclick="handleLogout()" title="Terminar sessão"
           class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition cursor-pointer">
           Sair
@@ -722,6 +723,9 @@
     async function startSession(user) {
       currentUser = user;
       showAuthScreen(false);
+      sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle().then(({ data }) => {
+        if (data) document.getElementById('admin-link').classList.remove('hidden');
+      });
       await loadOrders();
       refreshAll();
     }
