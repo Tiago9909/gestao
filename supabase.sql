@@ -59,3 +59,4 @@ as $$
 $$;
 revoke all on function public.admin_list_users() from public, anon;
 grant execute on function public.admin_list_users() to authenticated;
+notify pgrst, 'reload schema';
