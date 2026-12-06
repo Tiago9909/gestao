@@ -44,3 +44,18 @@ create policy "ler a propria linha admin" on public.admins for select using (aut
 insert into public.admins (user_id)
 select id from auth.users where email = 'tiagomgf9909@gmail.com'
 on conflict do nothing;
+
+-- 4) Lista de contas para o admin (so devolve dados se quem chama for admin)
+create or replace function public.admin_list_users()
+returns table (id uuid, email text, created_at timestamptz, last_sign_in_at timestamptz)
+language sql
+security definer
+set search_path = public, auth
+as $$
+  select u.id, u.email::text, u.created_at, u.last_sign_in_at
+  from auth.users u
+  where exists (select 1 from public.admins a where a.user_id = auth.uid())
+  order by u.created_at desc;
+$$;
+revoke all on function public.admin_list_users() from public, anon;
+grant execute on function public.admin_list_users() to authenticated;

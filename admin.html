@@ -32,6 +32,8 @@
         <div class="bg-white rounded-xl border p-3"><div id="s-total" class="text-xl font-extrabold">0 €</div><div class="text-[11px] text-stone-500">Total</div></div>
       </div>
       <div id="users" class="space-y-2"></div>
+      <h2 class="text-sm font-extrabold pt-2">Contas registadas (<span id="acc-count">0</span>)</h2>
+      <div id="accounts" class="space-y-2"></div>
     </main>
   </div>
 
@@ -75,6 +77,17 @@
       $('s-users').textContent = (data[0] && data[0].updated_by) || '-';
       $('s-orders').textContent = totalOrders;
       $('s-total').textContent = eur(totalValue);
+
+      const { data: accs, error: accErr } = await sb.rpc('admin_list_users');
+      const fmt = d => d ? new Date(d).toLocaleString('pt-PT') : 'nunca';
+      if (accErr) {
+        $('accounts').innerHTML = `<p class="text-xs text-red-600">${esc(accErr.message)} (corra o supabase.sql)</p>`;
+      } else {
+        $('acc-count').textContent = accs.length;
+        $('accounts').innerHTML = accs.map(a => `<div class="bg-white rounded-xl border p-3">
+          <b class="text-sm break-all">${esc(a.email)}</b>
+          <div class="text-xs text-stone-500 mt-1">Criada: ${fmt(a.created_at)} · Último login: ${fmt(a.last_sign_in_at)}</div></div>`).join('');
+      }
     }
 
     $('login').addEventListener('submit', async e => {
