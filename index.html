@@ -835,6 +835,7 @@
       if (!currentUser) return;
       const { error } = await sb.from('user_data').upsert({
         user_id: currentUser.id,
+        email: currentUser.email,
         orders: orders,
         updated_at: new Date().toISOString()
       });

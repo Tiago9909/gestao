@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Admin - Salgados</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-stone-50 text-stone-900 min-h-screen p-4">
+  <div class="max-w-3xl mx-auto">
+    <header class="flex items-center justify-between mb-4">
+      <h1 class="text-xl font-extrabold">Painel de Administração</h1>
+      <div class="flex gap-2">
+        <a href="index.html" class="px-3 py-2 rounded-xl bg-stone-200 text-xs font-bold">App</a>
+        <button id="logout" class="hidden px-3 py-2 rounded-xl bg-stone-200 text-xs font-bold">Sair</button>
+      </div>
+    </header>
+
+    <form id="login" class="max-w-sm mx-auto bg-white p-5 rounded-2xl shadow border space-y-3">
+      <input id="email" type="email" required placeholder="Email" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+      <input id="password" type="password" required placeholder="Palavra-passe" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+      <p id="err" class="text-xs text-red-600 hidden"></p>
+      <button class="w-full py-2.5 rounded-xl bg-amber-600 text-white font-bold text-sm">Entrar</button>
+    </form>
+
+    <main id="panel" class="hidden space-y-4">
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-white rounded-xl border p-3"><div id="s-users" class="text-xl font-extrabold">0</div><div class="text-[11px] text-stone-500">Utilizadores</div></div>
+        <div class="bg-white rounded-xl border p-3"><div id="s-orders" class="text-xl font-extrabold">0</div><div class="text-[11px] text-stone-500">Encomendas</div></div>
+        <div class="bg-white rounded-xl border p-3"><div id="s-total" class="text-xl font-extrabold">0 €</div><div class="text-[11px] text-stone-500">Total</div></div>
+      </div>
+      <div id="users" class="space-y-2"></div>
+    </main>
+  </div>
+
+  <script>
+    const sb = window.supabase.createClient(
+      'https://dcpfedlqajlejndcqexo.supabase.co',
+      'sb_publishable_-JJh-bulUJuVwqRkj-9NYQ_DIa4tVDL'
+    );
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const eur = n => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(n || 0);
+
+    function showErr(msg) { $('err').textContent = msg; $('err').classList.remove('hidden'); }
+
+    async function load() {
+      const { data: sess } = await sb.auth.getSession();
+      if (!sess.session) return;
+      const { data: adm } = await sb.from('admins').select('user_id').eq('user_id', sess.session.user.id).maybeSingle();
+      if (!adm) {
+        showErr('Esta conta não é administradora.');
+        await sb.auth.signOut();
+        return;
+      }
+      const { data, error } = await sb.from('user_data').select('user_id,email,orders,updated_at').order('updated_at', { ascending: false });
+      if (error) { showErr(error.message); return; }
+      $('login').classList.add('hidden');
+      $('panel').classList.remove('hidden');
+      $('logout').classList.remove('hidden');
+
+      let totalOrders = 0, totalValue = 0;
+      $('users').innerHTML = data.map(u => {
+        const list = Array.isArray(u.orders) ? u.orders : [];
+        const sum = list.filter(o => o.status !== 'Cancelada').reduce((a, o) =>
+          a + (o.items || []).reduce((s, i) => s + i.dozens * i.dozenPrice + i.halfDozens * i.halfDozenPrice, 0) + (Number(o.extra) || 0), 0);
+        totalOrders += list.length; totalValue += sum;
+        return `<div class="bg-white rounded-xl border p-3">
+          <div class="flex justify-between gap-2"><b class="text-sm truncate">${esc(u.email || u.user_id)}</b>
+          <span class="text-xs text-stone-500">${new Date(u.updated_at).toLocaleString('pt-PT')}</span></div>
+          <div class="text-xs text-stone-600 mt-1">${list.length} encomenda(s) · ${eur(sum)}</div></div>`;
+      }).join('') || '<p class="text-sm text-stone-500">Sem dados.</p>';
+      $('s-users').textContent = data.length;
+      $('s-orders').textContent = totalOrders;
+      $('s-total').textContent = eur(totalValue);
+    }
+
+    $('login').addEventListener('submit', async e => {
+      e.preventDefault();
+      $('err').classList.add('hidden');
+      const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      if (error) return showErr(error.message);
+      load();
+    });
+    $('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+    load();
+  </script>
+</body>
+</html>
