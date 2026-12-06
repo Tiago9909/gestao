@@ -1,4 +1,3 @@
-﻿-- TUDO NUM SO FICHEIRO. Supabase -> SQL Editor -> New query -> colar -> Run.
 -- Pode correr varias vezes sem problema. Corra de novo depois de registar
 -- a conta admin (tiagomgf9909@gmail.com) para ela ficar como administradora.
 
