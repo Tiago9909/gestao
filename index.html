@@ -806,7 +806,7 @@
     async function loadOrders() {
       orders = [];
       if (!currentUser) return;
-      const { data, error } = await sb.from('user_data').select('orders').eq('user_id', currentUser.id).maybeSingle();
+      const { data, error } = await sb.from('shared_data').select('orders').eq('id', 1).maybeSingle();
       if (error) {
         console.error('Erro ao carregar:', error);
         showToast('Erro ao carregar os dados.', '⚠️');
@@ -833,9 +833,9 @@
 
     async function saveOrdersNow() {
       if (!currentUser) return;
-      const { error } = await sb.from('user_data').upsert({
-        user_id: currentUser.id,
-        email: currentUser.email,
+      const { error } = await sb.from('shared_data').upsert({
+        id: 1,
+        updated_by: currentUser.email,
         orders: orders,
         updated_at: new Date().toISOString()
       });
@@ -845,9 +845,17 @@
       }
     }
 
+    // Atualiza os dados quando o utilizador volta ao separador (vê alterações dos outros)
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && currentUser && !saveTimer) {
+        await loadOrders();
+        refreshAll();
+      }
+    });
+
     function saveOrders() {
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(saveOrdersNow, 300);
+      saveTimer = setTimeout(async () => { await saveOrdersNow(); saveTimer = null; }, 300);
     }
 
     // =========================================================================
