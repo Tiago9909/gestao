@@ -19,6 +19,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js para o gráfico semanal responsivo -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -73,6 +74,22 @@
 </head>
 <body class="bg-[#fafaf9] text-[#1c1917] font-sans antialiased min-h-screen flex justify-center">
 
+  <!-- ECRÃ DE LOGIN / REGISTO (Supabase) -->
+  <div id="auth-screen" class="fixed inset-0 z-[100] bg-[#fafaf9] flex items-center justify-center p-6 hidden">
+    <form id="auth-form" class="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-stone-200 p-6 space-y-4" onsubmit="handleAuthSubmit(event)">
+      <div class="text-center">
+        <div class="text-4xl">🥟</div>
+        <h2 class="text-lg font-extrabold mt-1">Salgados Artesanais</h2>
+        <p id="auth-subtitle" class="text-xs text-stone-500">Entre na sua conta</p>
+      </div>
+      <input id="auth-email" type="email" required placeholder="Email" autocomplete="email" class="w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm" />
+      <input id="auth-password" type="password" required minlength="6" placeholder="Palavra-passe (mín. 6)" autocomplete="current-password" class="w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm" />
+      <p id="auth-error" class="text-xs text-red-600 hidden"></p>
+      <button id="auth-submit" type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">Entrar</button>
+      <button type="button" onclick="toggleAuthMode()" id="auth-toggle" class="w-full text-xs text-amber-700 font-semibold">Não tem conta? Registar</button>
+    </form>
+  </div>
+
   <!-- ======================================================================= -->
   <!-- CONTENTOR MOBILE-FIRST (CENTRADO EM DESKTOP COMO APP NATIVA)            -->
   <!-- ======================================================================= -->
@@ -95,6 +112,10 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="handleLogout()" title="Terminar sessão"
+          class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition cursor-pointer">
+          Sair
+        </button>
         <button type="button" id="header-clear-btn" onclick="handleHeaderResetClick()"
           class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition cursor-pointer">
           Limpar
@@ -639,14 +660,75 @@
     // =========================================================================
     // INICIALIZAÇÃO PWA & APLICAÇÃO
     // =========================================================================
-    document.addEventListener('DOMContentLoaded', () => {
+    const SUPABASE_URL = 'https://dcpfedlqajlejndcqexo.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_-JJh-bulUJuVwqRkj-9NYQ_DIa4tVDL';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let currentUser = null;
+    let authMode = 'login';
+    let saveTimer = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
       initDynamicPWAManifest();
       renderSalgadosMobileCards();
       renderStatusFilterPills();
       setCurrentDateTime();
-      loadOrders();
       refreshAll();
+      const { data } = await sb.auth.getSession();
+      if (data.session) {
+        await startSession(data.session.user);
+      } else {
+        showAuthScreen(true);
+      }
+      sb.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') { currentUser = null; orders = []; refreshAll(); showAuthScreen(true); }
+      });
     });
+
+    function showAuthScreen(show) {
+      document.getElementById('auth-screen').classList.toggle('hidden', !show);
+    }
+
+    function toggleAuthMode() {
+      authMode = authMode === 'login' ? 'signup' : 'login';
+      const login = authMode === 'login';
+      document.getElementById('auth-subtitle').textContent = login ? 'Entre na sua conta' : 'Crie a sua conta';
+      document.getElementById('auth-submit').textContent = login ? 'Entrar' : 'Registar';
+      document.getElementById('auth-toggle').textContent = login ? 'Não tem conta? Registar' : 'Já tem conta? Entrar';
+      document.getElementById('auth-password').autocomplete = login ? 'current-password' : 'new-password';
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const errEl = document.getElementById('auth-error');
+      errEl.classList.add('hidden');
+      const res = authMode === 'login'
+        ? await sb.auth.signInWithPassword({ email, password })
+        : await sb.auth.signUp({ email, password });
+      if (res.error) {
+        errEl.textContent = res.error.message;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!res.data.session) {
+        errEl.textContent = 'Conta criada. Confirme o email e depois entre.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      await startSession(res.data.user);
+    }
+
+    async function startSession(user) {
+      currentUser = user;
+      showAuthScreen(false);
+      await loadOrders();
+      refreshAll();
+    }
+
+    async function handleLogout() {
+      await sb.auth.signOut();
+    }
 
     /**
      * Gera dinamicamente um Web App Manifest e ícone SVG dourado embutido
@@ -721,29 +803,50 @@
       document.getElementById('order-time').value = `${hh}:${min}`;
     }
 
-    function loadOrders() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw !== null) {
-          const parsed = JSON.parse(raw);
-          orders = Array.isArray(parsed) ? parsed : [];
-        } else {
-          // Produção: começa 100% vazio sem dados fictícios
-          orders = [];
+    async function loadOrders() {
+      orders = [];
+      if (!currentUser) return;
+      const { data, error } = await sb.from('user_data').select('orders').eq('user_id', currentUser.id).maybeSingle();
+      if (error) {
+        console.error('Erro ao carregar:', error);
+        showToast('Erro ao carregar os dados.', '⚠️');
+        return;
+      }
+      if (data && Array.isArray(data.orders)) {
+        orders = data.orders;
+      }
+      // Migração única: dados antigos guardados neste navegador
+      if (orders.length === 0) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            orders = parsed;
+            await saveOrdersNow();
+            showToast('Dados antigos migrados para a sua conta.', '☁️');
+          }
+        } catch (err) {
+          console.error('Erro na migração:', err);
         }
-      } catch (err) {
-        console.error('Erro ao carregar localStorage:', err);
-        orders = [];
+      }
+    }
+
+    async function saveOrdersNow() {
+      if (!currentUser) return;
+      const { error } = await sb.from('user_data').upsert({
+        user_id: currentUser.id,
+        orders: orders,
+        updated_at: new Date().toISOString()
+      });
+      if (error) {
+        console.error('Erro ao guardar:', error);
+        showToast('Erro ao guardar na nuvem.', '⚠️');
       }
     }
 
     function saveOrders() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
-      } catch (err) {
-        console.error('Erro ao guardar localStorage:', err);
-        showToast('Erro ao guardar no dispositivo.', '⚠️');
-      }
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveOrdersNow, 300);
     }
 
     // =========================================================================
