@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>Salgados Artesanais — Gestão de Encomendas</title>
+
+  <!-- Meta Tags PWA / Web App Mobile (iOS Safari & Android Chrome) -->
+  <meta name="theme-color" content="#d97706" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Salgados" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Gestão rápida de encomendas e vendas de salgados artesanais." />
+  <link id="pwa-manifest" rel="manifest" href="" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js para o gráfico semanal responsivo -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Garantir zero scroll horizontal e comportamento nativo fluido */
+    html, body {
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #fafaf9;
+      color: #1c1917;
+    }
+
+    /* Remover setas nativas dos inputs numéricos */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Esconder barra de scroll nas pílulas horizontais */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Safe-area inferior para iPhones/Android modernos */
+    .pb-safe-nav {
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .bottom-above-nav {
+      bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+    }
+  </style>
+</head>
+<body class="bg-[#fafaf9] text-[#1c1917] font-sans antialiased min-h-screen flex justify-center">
+
+  <!-- ======================================================================= -->
+  <!-- CONTENTOR MOBILE-FIRST (CENTRADO EM DESKTOP COMO APP NATIVA)            -->
+  <!-- ======================================================================= -->
+  <div class="w-full max-w-md bg-[#fafaf9] min-h-screen flex flex-col relative shadow-xl border-x border-stone-200/80">
+
+    <!-- CABEÇALHO COMPACTO FIXO NO TOPO -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200/90 px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 text-white flex items-center justify-center shadow-xs text-lg shrink-0">
+          🥟
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-extrabold text-[#1c1917] tracking-tight truncate leading-tight">
+            Salgados Artesanais
+          </h1>
+          <p id="header-subtitle" class="text-[11px] font-semibold text-amber-700 truncate">
+            Nova encomenda rápida
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="header-clear-btn" onclick="handleHeaderResetClick()"
+          class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition cursor-pointer">
+          Limpar
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- ÁREA PRINCIPAL DE CONTEÚDO (3 SEPARADORES)                            -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 w-full">
+
+      <!-- =================================================================== -->
+      <!-- SEPARADOR 1: NOVA ENCOMENDA (CATÁLOGO MOBILE + DADOS DO CLIENTE)    -->
+      <!-- =================================================================== -->
+      <section id="tab-nova" class="p-3.5 pb-44 space-y-3.5">
+
+        <!-- Banner de Modo de Edição (visível apenas ao editar) -->
+        <div id="edit-mode-banner" class="hidden bg-sky-50 border border-sky-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-600 text-white">
+              A Editar Pedido
+            </span>
+            <p id="edit-mode-customer" class="text-xs font-bold text-sky-950 truncate mt-1">Cliente</p>
+          </div>
+          <button type="button" onclick="cancelEdit()"
+            class="px-3 py-2 rounded-xl bg-white border border-sky-300 text-xs font-bold text-sky-800 active:scale-95 shrink-0 cursor-pointer">
+            Cancelar
+          </button>
+        </div>
+
+        <!-- Cartão 1: Dados do Cliente, Data, Hora e Estado -->
+        <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs space-y-3">
+          <div>
+            <label for="customer-name" class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1">
+              Nome do Cliente <span class="text-rose-500">*</span>
+            </label>
+            <input type="text" id="customer-name" placeholder="Ex: Ana Silva / Café Central"
+              class="w-full h-11 px-3.5 rounded-xl border border-stone-300 bg-white text-base font-medium text-[#1c1917] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="order-date" class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1">
+                Data <span class="text-rose-500">*</span>
+              </label>
+              <input type="date" id="order-date"
+                class="w-full h-11 px-3 rounded-xl border border-stone-300 bg-white text-base font-medium text-[#1c1917] focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition" />
+            </div>
+
+            <div>
+              <label for="order-time" class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1">
+                Hora <span class="text-rose-500">*</span>
+              </label>
+              <input type="time" id="order-time"
+                class="w-full h-11 px-3 rounded-xl border border-stone-300 bg-white text-base font-medium text-[#1c1917] focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition" />
+            </div>
+          </div>
+
+          <div>
+            <label for="order-status" class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1">
+              Estado do Pedido
+            </label>
+            <select id="order-status"
+              class="w-full h-11 px-3 rounded-xl border border-stone-300 bg-white text-base font-semibold text-[#1c1917] focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition">
+              <option value="Pendente">🔵 Pendente</option>
+              <option value="Em Preparação">🟠 Em Preparação</option>
+              <option value="Concluída">🟢 Entregue / Pago</option>
+              <option value="Cancelada">🔴 Cancelado</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Título da Lista de Salgados -->
+        <div class="flex items-center justify-between px-0.5 pt-1">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-600">
+            Escolher Salgados (9 variedades)
+          </h2>
+          <span id="catalog-active-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+            0 selecionados
+          </span>
+        </div>
+
+        <!-- Lista Vertical de Cartões Compactos para as 9 Variedades -->
+        <div id="salgados-mobile-list" class="space-y-2.5">
+          <!-- Gerado via JS -->
+        </div>
+
+        <!-- Cartão Opcional de Taxa Extra e Notas -->
+        <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <label for="order-extra" class="text-xs font-bold text-stone-700">
+              Taxa Entrega / Extra (€)
+            </label>
+            <input type="number" id="order-extra" step="0.50" value="0" oninput="recalculateTotals()"
+              class="w-28 h-11 px-3 rounded-xl border border-stone-300 bg-stone-50 text-right text-base font-bold text-[#1c1917] focus:bg-white focus:outline-none focus:border-amber-600" />
+          </div>
+
+          <div>
+            <label for="order-notes" class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1">
+              Notas / Observações
+            </label>
+            <textarea id="order-notes" rows="2" placeholder="Ex: Fritos na hora, congelados em caixa, entregar às 18h30..."
+              class="w-full p-3 rounded-xl border border-stone-300 bg-white text-base text-[#1c1917] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SEPARADOR 2: PEDIDOS (PESQUISA, FILTROS & CARTÕES ESCANEÁVEIS)      -->
+      <!-- =================================================================== -->
+      <section id="tab-pedidos" class="hidden pb-28">
+        <!-- Barra Sticky de Pesquisa e Filtros -->
+        <div class="sticky top-[61px] z-20 bg-[#fafaf9]/95 backdrop-blur-md border-b border-stone-200/80 px-3.5 py-3 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              <input type="text" id="search-orders" oninput="renderOrdersList()"
+                placeholder="Pesquisar cliente ou salgado..."
+                class="w-full h-11 pl-10 pr-3 rounded-xl border border-stone-300 bg-white text-base text-[#1c1917] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600" />
+            </div>
+
+            <select id="filter-period" onchange="renderOrdersList()" aria-label="Filtrar período"
+              class="h-11 px-2.5 rounded-xl border border-stone-300 bg-white text-xs font-bold text-stone-700 focus:outline-none focus:border-amber-600 shrink-0">
+              <option value="ALL">Tudo</option>
+              <option value="THIS_WEEK">Esta Semana</option>
+              <option value="OPEN_ONLY">Em Aberto</option>
+            </select>
+          </div>
+
+          <!-- Pílulas Horizontais Deslizáveis por Estado -->
+          <div id="status-pills-container" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <!-- Gerado via JS -->
+          </div>
+        </div>
+
+        <!-- Lista de Cartões de Encomenda -->
+        <div class="p-3.5 space-y-3">
+          <div class="flex items-center justify-between px-0.5">
+            <span id="orders-list-count" class="text-xs font-bold text-stone-500">0 pedidos</span>
+            <button type="button" onclick="switchTab('nova')" class="text-xs font-bold text-amber-700 hover:underline cursor-pointer">
+              + Novo Pedido
+            </button>
+          </div>
+
+          <div id="orders-mobile-cards" class="space-y-3">
+            <!-- Cartões gerados via JS -->
+          </div>
+
+          <!-- Estado Vazio Acolhedor -->
+          <div id="empty-orders-state" class="hidden bg-white rounded-2xl border border-stone-200 p-7 text-center space-y-3 shadow-2xs">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-3xl">
+              🥟
+            </div>
+            <div class="space-y-1">
+              <h3 id="empty-orders-title" class="text-base font-extrabold text-[#1c1917]">
+                Ainda não tem encomendas registadas
+              </h3>
+              <p id="empty-orders-desc" class="text-xs text-stone-500 max-w-xs mx-auto leading-relaxed">
+                Comece agora a registar os seus pedidos de salgados. Tudo fica guardado automaticamente no seu dispositivo.
+              </p>
+            </div>
+            <div class="pt-1">
+              <button type="button" onclick="switchTab('nova')"
+                class="h-11 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer">
+                <span>+ Registar Primeira Encomenda</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SEPARADOR 3: RESUMO (KPIS, GRÁFICO, RANKING, BACKUPS & PUBLICAÇÃO)  -->
+      <!-- =================================================================== -->
+      <section id="tab-resumo" class="hidden p-3.5 pb-28 space-y-4">
+
+        <!-- Grelha 2x2 com os 4 KPIs -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <!-- KPI 1: Total Faturado -->
+          <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Total Faturado</span>
+              <span class="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-extrabold text-xs">€</span>
+            </div>
+            <div class="mt-2">
+              <p id="kpi-revenue" class="text-xl font-extrabold text-[#1c1917] tracking-tight">0,00 €</p>
+              <p class="text-[11px] font-medium text-emerald-700 mt-0.5">Vendas ativas</p>
+            </div>
+          </div>
+
+          <!-- KPI 2: Encomendas -->
+          <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Encomendas</span>
+              <span id="kpi-pending-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                0 pend.
+              </span>
+            </div>
+            <div class="mt-2">
+              <p id="kpi-orders" class="text-xl font-extrabold text-[#1c1917] tracking-tight">0</p>
+              <p class="text-[11px] font-medium text-stone-500 mt-0.5">Pedidos registados</p>
+            </div>
+          </div>
+
+          <!-- KPI 3: Ticket Médio -->
+          <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Ticket Médio</span>
+              <span class="w-6 h-6 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-xs">Ø</span>
+            </div>
+            <div class="mt-2">
+              <p id="kpi-ticket" class="text-xl font-extrabold text-[#1c1917] tracking-tight">0,00 €</p>
+              <p class="text-[11px] font-medium text-stone-500 mt-0.5">Média por pedido</p>
+            </div>
+          </div>
+
+          <!-- KPI 4: Salgados Vendidos -->
+          <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Salgados</span>
+              <span class="text-sm">🥟</span>
+            </div>
+            <div class="mt-2">
+              <p id="kpi-items" class="text-xl font-extrabold text-[#1c1917] tracking-tight">0 un.</p>
+              <p id="kpi-dozens" class="text-[11px] font-bold text-amber-700 mt-0.5">0 dúzias</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráfico Semanal Interativo -->
+        <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs space-y-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-[#1c1917]">Vendas por Semana</h2>
+            <p class="text-[11px] text-stone-500">Toque nas barras para ver os valores</p>
+          </div>
+
+          <!-- Seletor Segmentado -->
+          <div class="grid grid-cols-3 p-1 rounded-xl bg-stone-100 border border-stone-200/80">
+            <button type="button" id="metric-btn-revenue" onclick="setChartMetric('revenue')"
+              class="py-2 rounded-lg text-xs font-bold bg-white text-amber-800 shadow-2xs transition cursor-pointer">
+              Faturação €
+            </button>
+            <button type="button" id="metric-btn-orders" onclick="setChartMetric('orders')"
+              class="py-2 rounded-lg text-xs font-bold text-stone-600 transition cursor-pointer">
+              Pedidos
+            </button>
+            <button type="button" id="metric-btn-items" onclick="setChartMetric('items')"
+              class="py-2 rounded-lg text-xs font-bold text-stone-600 transition cursor-pointer">
+              Salgados
+            </button>
+          </div>
+
+          <!-- Estado Vazio do Gráfico quando não há vendas -->
+          <div id="chart-empty-banner" class="hidden rounded-xl bg-amber-50/70 border border-amber-200/80 p-4 text-center space-y-2.5">
+            <p class="text-xs font-semibold text-amber-950">
+              Ainda não existem vendas registadas para apresentar no gráfico semanal.
+            </p>
+            <button type="button" onclick="switchTab('nova')"
+              class="h-10 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer">
+              <span>+ Registar Primeira Encomenda</span>
+            </button>
+          </div>
+
+          <div id="chart-canvas-wrapper" class="relative w-full h-56">
+            <canvas id="weeklySalesChart"></canvas>
+          </div>
+
+          <div class="pt-2 border-t border-stone-100 text-xs font-semibold text-amber-800" id="chart-summary-highlight">
+            Melhor semana: ainda sem vendas registadas
+          </div>
+        </div>
+
+        <!-- Ranking dos Salgados Mais Vendidos -->
+        <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-[#1c1917]">Top Salgados Mais Vendidos</h2>
+            <span class="text-[11px] font-semibold text-stone-400">Acumulado</span>
+          </div>
+
+          <div id="top-salgados-ranking" class="space-y-2.5">
+            <!-- Gerado via JS -->
+          </div>
+        </div>
+
+        <!-- Cartão de Gestão de Dados & Cópias de Segurança (CSV + JSON + Limpar Tudo) -->
+        <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs space-y-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-[#1c1917]">Exportar & Cópias de Segurança</h2>
+            <p class="text-[11px] text-stone-500">Guarde cópias para Excel ou transfira para outro telemóvel</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <!-- Exportar CSV (Excel) -->
+            <button type="button" onclick="exportCSV()"
+              class="h-11 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white font-bold text-xs shadow-2xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>Exportar CSV</span>
+            </button>
+
+            <!-- Exportar Backup JSON -->
+            <button type="button" onclick="exportBackupJSON()"
+              class="h-11 px-3 rounded-xl bg-stone-800 hover:bg-stone-900 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375" />
+              </svg>
+              <span>Backup JSON</span>
+            </button>
+
+            <!-- Importar Backup JSON -->
+            <button type="button" onclick="triggerImportJSON()"
+              class="h-11 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-[0.99] border border-stone-300 text-stone-800 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <svg class="w-4 h-4 text-stone-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+              <span>Importar JSON</span>
+            </button>
+
+            <!-- Limpar Todos os Dados (Confirmação Dupla) -->
+            <button type="button" onclick="confirmClearAllDataStep1()"
+              class="h-11 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-[0.99] border border-rose-200 text-rose-700 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+              <span>Limpar Tudo</span>
+            </button>
+          </div>
+
+          <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" onchange="handleImportJSONFile(event)" />
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- CARTÃO DISCRETO: PUBLICAR E ACEDER ONLINE / TELEMÓVEL             -->
+        <!-- ================================================================= -->
+        <div class="bg-amber-50/70 rounded-2xl border border-amber-200/90 p-3.5 space-y-3">
+          <div class="flex items-start gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center text-base shrink-0 mt-0.5">
+              🌐
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold text-[#1c1917]">Publicar e Aceder Online / Telemóvel</h2>
+              <p class="text-[11px] text-stone-600 leading-relaxed mt-0.5">
+                Coloque esta aplicação online gratuitamente com link próprio e instale-a no ecrã inicial do telemóvel:
+              </p>
+            </div>
+          </div>
+
+          <!-- Botão Principal para Descarregar Ficheiro Único index.html -->
+          <button type="button" onclick="downloadStandaloneHTML()"
+            class="w-full h-11 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-2 transition cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            <span>Descarregar Ficheiro index.html</span>
+          </button>
+
+          <!-- Instruções Claras em 3 Passos -->
+          <ol class="space-y-2 text-xs text-stone-700 bg-white/90 rounded-xl p-3 border border-amber-200/70">
+            <li class="flex items-start gap-2">
+              <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[11px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+              <span>Toque no botão acima para guardar o ficheiro <strong class="text-[#1c1917]">index.html</strong> no seu telemóvel ou computador.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[11px] flex items-center justify-center shrink-0 mt-0.5">2</span>
+              <span>Abra <strong class="text-amber-800">app.netlify.com/drop</strong> ou <strong class="text-amber-800">tiiny.host</strong> e arraste o ficheiro <strong class="text-[#1c1917]">index.html</strong> para obter o seu link web gratuito na hora.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[11px] flex items-center justify-center shrink-0 mt-0.5">3</span>
+              <span>Abra esse link no telemóvel (Safari no iPhone ou Chrome no Android) e toque em <strong class="text-[#1c1917]">Partilhar → Adicionar ao ecrã principal</strong> para usar em ecrã inteiro como uma app nativa.</span>
+            </li>
+          </ol>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- BARRA FLUTUANTE STICKY DE RESUMO & GUARDAR (APENAS NO SEPARADOR NOVA) -->
+    <!-- ===================================================================== -->
+    <div id="floating-order-bar"
+      class="fixed bottom-above-nav left-1/2 -translate-x-1/2 w-full max-w-md z-30 px-3 pointer-events-none">
+      <div class="bg-[#1c1917]/95 backdrop-blur-md text-white rounded-2xl shadow-xl border border-stone-700/80 overflow-hidden pointer-events-auto">
+
+        <!-- Gaveta Expansível com Detalhe dos Itens e Taxa Extra -->
+        <div id="floating-drawer" class="hidden px-4 pt-3.5 pb-2.5 border-b border-stone-700/80 space-y-2.5 max-h-56 overflow-y-auto">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">Resumo Detalhado</span>
+            <button type="button" onclick="toggleFloatingDrawer()" class="text-xs font-semibold text-stone-400 hover:text-white cursor-pointer">
+              Fechar ✕
+            </button>
+          </div>
+          <div id="floating-drawer-items" class="space-y-1.5 text-xs text-stone-200">
+            <p class="text-stone-400 italic">Nenhum salgado escolhido ainda.</p>
+          </div>
+        </div>
+
+        <!-- Linha Principal Sempre Visível -->
+        <div class="p-2.5 pl-3.5 flex items-center justify-between gap-2.5">
+          <button type="button" onclick="toggleFloatingDrawer()" class="text-left min-w-0 flex-1 cursor-pointer group">
+            <div class="flex items-center gap-1.5">
+              <span id="floating-units-text" class="text-[11px] font-semibold text-amber-300 truncate">
+                0 un. (0 dz)
+              </span>
+              <span id="drawer-chevron" class="text-[10px] text-stone-400 group-hover:text-white transition">▲ Ver</span>
+            </div>
+            <div id="floating-total-price" class="text-lg font-extrabold text-white leading-tight">
+              0,00 €
+            </div>
+          </button>
+
+          <button type="button" id="floating-save-btn" onclick="submitOrderMobile()"
+            class="h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-stone-950 font-extrabold text-xs sm:text-sm shadow-sm flex items-center gap-1.5 shrink-0 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+            </svg>
+            <span id="floating-save-label">Guardar Encomenda</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- BARRA DE NAVEGAÇÃO INFERIOR FIXA (BOTTOM TAB BAR ESTILO APP NATIVA)   -->
+    <!-- ===================================================================== -->
+    <nav aria-label="Navegação Principal"
+      class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 px-2 pt-1.5 pb-safe-nav grid grid-cols-3 gap-1">
+
+      <!-- Tab 1: Nova -->
+      <button type="button" id="nav-btn-nova" onclick="switchTab('nova')"
+        class="flex flex-col items-center justify-center py-1.5 rounded-xl text-amber-700 bg-amber-50/90 font-extrabold transition cursor-pointer">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        <span class="text-[11px] mt-0.5">Nova</span>
+      </button>
+
+      <!-- Tab 2: Pedidos + Badge Pendentes -->
+      <button type="button" id="nav-btn-pedidos" onclick="switchTab('pedidos')"
+        class="relative flex flex-col items-center justify-center py-1.5 rounded-xl text-stone-500 hover:text-stone-800 font-semibold transition cursor-pointer">
+        <div class="relative">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
+          </svg>
+          <span id="nav-pending-badge"
+            class="hidden absolute -top-1.5 -right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-2xs">
+            0
+          </span>
+        </div>
+        <span class="text-[11px] mt-0.5">Pedidos</span>
+      </button>
+
+      <!-- Tab 3: Resumo -->
+      <button type="button" id="nav-btn-resumo" onclick="switchTab('resumo')"
+        class="flex flex-col items-center justify-center py-1.5 rounded-xl text-stone-500 hover:text-stone-800 font-semibold transition cursor-pointer">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+        </svg>
+        <span class="text-[11px] mt-0.5">Resumo</span>
+      </button>
+
+    </nav>
+  </div>
+
+  <!-- Notificação Flutuante (Toast) -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm transform -translate-y-6 opacity-0 pointer-events-none transition-all duration-300">
+    <div class="bg-[#1c1917] text-white px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2.5 border border-stone-700">
+      <span id="toast-icon">✅</span>
+      <span id="toast-text">Encomenda guardada!</span>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/60 backdrop-blur-2xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-stone-200 space-y-4">
+      <h3 id="modal-title" class="text-base font-extrabold text-[#1c1917]">Confirmar ação</h3>
+      <p id="modal-body" class="text-sm text-stone-600 leading-relaxed">Tem a certeza que pretende continuar?</p>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeModal()"
+          class="h-11 rounded-xl border border-stone-300 text-sm font-bold text-stone-700 hover:bg-stone-50 cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" id="modal-confirm-btn"
+          class="h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-bold text-white cursor-pointer">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO DE PRODUÇÃO & CATÁLOGO FIXO DAS 9 VARIEDADES DE SALGADOS
+    // =========================================================================
+    const STORAGE_KEY = 'salgados_orders_prod_v1';
+
+    const SALGADOS_CATALOG = [
+      { id: 'rissois-carne', name: 'Rissóis de Carne', dozenPrice: 8.50, halfDozenPrice: 4.50 },
+      { id: 'rissois-camarao', name: 'Rissóis de Camarão', dozenPrice: 8.50, halfDozenPrice: 4.50 },
+      { id: 'croquetes-frango', name: 'Croquetes de Frango', dozenPrice: 8.50, halfDozenPrice: 4.50 },
+      { id: 'croquetes-carne', name: 'Croquetes de Carne', dozenPrice: 8.50, halfDozenPrice: 4.50 },
+      { id: 'coxinhas-sem-queijo', name: 'Coxinhas de Frango (s/ queijo)', dozenPrice: 8.50, halfDozenPrice: 4.50 },
+      { id: 'coxinhas-com-queijo', name: 'Coxinhas de Frango c/ Queijo', dozenPrice: 8.50, halfDozenPrice: 4.50 },
+      { id: 'almofadinhas', name: 'Almofadinhas', dozenPrice: 9.00, halfDozenPrice: 5.00 },
+      { id: 'enrolados-salsicha', name: 'Enrolados de Salsicha e Queijo', dozenPrice: 8.50, halfDozenPrice: 4.50 },
+      { id: 'pasteis-massa-tenra', name: 'Pastéis de Massa Tenra', dozenPrice: 9.00, halfDozenPrice: 5.00 }
+    ];
+
+    const STATUS_FILTER_OPTIONS = [
+      { value: 'ALL', label: 'Todos' },
+      { value: 'Pendente', label: 'Pendente' },
+      { value: 'Em Preparação', label: 'Em preparação' },
+      { value: 'Concluída', label: 'Entregue / Pago' },
+      { value: 'Cancelada', label: 'Cancelado' }
+    ];
+
+    let orders = [];
+    let activeTab = 'nova';
+    let editingOrderId = null;
+    let currentStatusFilter = 'ALL';
+    let currentChartMetric = 'revenue'; // 'revenue' | 'orders' | 'items'
+    let weeklyChart = null;
+    let isDrawerOpen = false;
+
+    const eurFormatter = new Intl.NumberFormat('pt-PT', {
+      style: 'currency',
+      currency: 'EUR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    const dateFormatter = new Intl.DateTimeFormat('pt-PT', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+
+    // =========================================================================
+    // INICIALIZAÇÃO PWA & APLICAÇÃO
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      initDynamicPWAManifest();
+      renderSalgadosMobileCards();
+      renderStatusFilterPills();
+      setCurrentDateTime();
+      loadOrders();
+      refreshAll();
+    });
+
+    /**
+     * Gera dinamicamente um Web App Manifest e ícone SVG dourado embutido
+     * para permitir "Adicionar ao ecrã principal" no iPhone (Safari) e Android (Chrome).
+     */
+    function initDynamicPWAManifest() {
+      try {
+        const svgIcon = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs>
+              <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+              <linearGradient id="crust" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fef3c7"/>
+                <stop offset="100%" stop-color="#fcd34d"/>
+              </linearGradient>
+            </defs>
+            <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+            <path d="M104 292 C104 196, 408 196, 408 292 C408 352, 340 376, 256 376 C172 376, 104 352, 104 292 Z" fill="url(#crust)" stroke="#92400e" stroke-width="14"/>
+            <path d="M132 284 Q165 256 196 284 T256 284 T316 284 T380 284" fill="none" stroke="#b45309" stroke-width="12" stroke-linecap="round"/>
+          </svg>
+        `.trim();
+
+        const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+        const appleIconLink = document.getElementById('apple-touch-icon');
+        if (appleIconLink) {
+          appleIconLink.href = iconDataUrl;
+        }
+
+        const manifestObj = {
+          name: 'Salgados Artesanais — Gestão de Encomendas',
+          short_name: 'Salgados',
+          description: 'Controlo rápido de vendas e encomendas de salgados artesanais.',
+          start_url: '.',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#fafaf9',
+          theme_color: '#d97706',
+          icons: [
+            {
+              src: iconDataUrl,
+              sizes: '512x512',
+              type: 'image/svg+xml',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(blob);
+        const manifestLink = document.getElementById('pwa-manifest');
+        if (manifestLink) {
+          manifestLink.href = manifestUrl;
+        }
+      } catch (err) {
+        console.warn('Não foi possível inicializar o manifest dinâmico:', err);
+      }
+    }
+
+    function setCurrentDateTime() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+
+      document.getElementById('order-date').value = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('order-time').value = `${hh}:${min}`;
+    }
+
+    function loadOrders() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== null) {
+          const parsed = JSON.parse(raw);
+          orders = Array.isArray(parsed) ? parsed : [];
+        } else {
+          // Produção: começa 100% vazio sem dados fictícios
+          orders = [];
+        }
+      } catch (err) {
+        console.error('Erro ao carregar localStorage:', err);
+        orders = [];
+      }
+    }
+
+    function saveOrders() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      } catch (err) {
+        console.error('Erro ao guardar localStorage:', err);
+        showToast('Erro ao guardar no dispositivo.', '⚠️');
+      }
+    }
+
+    // =========================================================================
+    // NAVEGAÇÃO ENTRE SEPARADORES (BOTTOM TAB BAR)
+    // =========================================================================
+    function switchTab(tabName) {
+      activeTab = tabName;
+
+      const tabs = ['nova', 'pedidos', 'resumo'];
+      tabs.forEach(t => {
+        const section = document.getElementById(`tab-${t}`);
+        const navBtn = document.getElementById(`nav-btn-${t}`);
+        if (t === tabName) {
+          section.classList.remove('hidden');
+          navBtn.className = 'relative flex flex-col items-center justify-center py-1.5 rounded-xl text-amber-700 bg-amber-50/95 font-extrabold transition cursor-pointer';
+        } else {
+          section.classList.add('hidden');
+          navBtn.className = 'relative flex flex-col items-center justify-center py-1.5 rounded-xl text-stone-500 hover:text-stone-800 font-semibold transition cursor-pointer';
+        }
+      });
+
+      const floatingBar = document.getElementById('floating-order-bar');
+      const headerClearBtn = document.getElementById('header-clear-btn');
+      const headerSubtitle = document.getElementById('header-subtitle');
+
+      if (tabName === 'nova') {
+        floatingBar.classList.remove('hidden');
+        headerClearBtn.classList.remove('hidden');
+        headerSubtitle.textContent = editingOrderId ? 'A editar encomenda' : 'Nova encomenda rápida';
+      } else {
+        floatingBar.classList.add('hidden');
+        headerClearBtn.classList.add('hidden');
+        if (tabName === 'pedidos') {
+          headerSubtitle.textContent = 'Histórico & gestão de pedidos';
+          renderOrdersList();
+        } else {
+          headerSubtitle.textContent = 'Indicadores & gráfico semanal';
+          updateWeeklyChart();
+        }
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function handleHeaderResetClick() {
+      if (editingOrderId) {
+        cancelEdit();
+      } else {
+        resetFormInputs();
+        showToast('Formulário limpo.', '🧹');
+      }
+    }
+
+    // =========================================================================
+    // CARTÕES MOBILE DO CATÁLOGO DE SALGADOS (SEPARADOR 'NOVA')
+    // =========================================================================
+    function renderSalgadosMobileCards() {
+      const container = document.getElementById('salgados-mobile-list');
+      container.innerHTML = '';
+
+      SALGADOS_CATALOG.forEach(item => {
+        const card = document.createElement('div');
+        card.id = `salgado-card-${item.id}`;
+        card.className = 'bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs transition-all';
+
+        card.innerHTML = `
+          <!-- Topo do Cartão: Nome, Preços e Badge de Subtotal -->
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="min-w-0">
+              <h3 class="font-bold text-[#1c1917] text-sm leading-snug">${escapeHtml(item.name)}</h3>
+              <p class="text-xs text-stone-500 mt-0.5">
+                Dúzia <strong class="text-stone-700">${eurFormatter.format(item.dozenPrice)}</strong>
+                <span class="mx-1 text-stone-300">|</span>
+                Meia <strong class="text-stone-700">${eurFormatter.format(item.halfDozenPrice)}</strong>
+              </p>
+            </div>
+
+            <span id="card-badge-${item.id}"
+              class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold">
+              0,00 €
+            </span>
+          </div>
+
+          <!-- Dois Blocos Lado a Lado: Dúzia (12) e Meia (6) com botões 40x40px -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Bloco Dúzia -->
+            <div class="bg-stone-50 rounded-xl p-2 border border-stone-200/70 flex flex-col items-center">
+              <span class="text-[11px] font-bold text-stone-600 mb-1.5">Dúzia (12)</span>
+              <div class="flex items-center justify-between w-full max-w-[140px]">
+                <button type="button" onclick="adjustQty('${item.id}', 'dozens', -1)"
+                  aria-label="Menos 1 dúzia de ${escapeHtml(item.name)}"
+                  class="w-10 h-10 rounded-xl bg-white border border-stone-300 text-stone-700 active:bg-stone-200 active:scale-95 font-extrabold text-lg flex items-center justify-center shadow-2xs cursor-pointer">
+                  −
+                </button>
+                <input type="number" id="in-dozens-${item.id}" min="0" value="0" oninput="recalculateTotals()"
+                  class="w-9 text-center bg-transparent text-base font-extrabold text-[#1c1917] focus:outline-none" />
+                <button type="button" onclick="adjustQty('${item.id}', 'dozens', 1)"
+                  aria-label="Mais 1 dúzia de ${escapeHtml(item.name)}"
+                  class="w-10 h-10 rounded-xl bg-amber-600 text-white active:bg-amber-700 active:scale-95 font-extrabold text-lg flex items-center justify-center shadow-2xs cursor-pointer">
+                  +
+                </button>
+              </div>
+            </div>
+
+            <!-- Bloco Meia Dúzia -->
+            <div class="bg-stone-50 rounded-xl p-2 border border-stone-200/70 flex flex-col items-center">
+              <span class="text-[11px] font-bold text-stone-600 mb-1.5">Meia (6)</span>
+              <div class="flex items-center justify-between w-full max-w-[140px]">
+                <button type="button" onclick="adjustQty('${item.id}', 'halfDozens', -1)"
+                  aria-label="Menos meia dúzia de ${escapeHtml(item.name)}"
+                  class="w-10 h-10 rounded-xl bg-white border border-stone-300 text-stone-700 active:bg-stone-200 active:scale-95 font-extrabold text-lg flex items-center justify-center shadow-2xs cursor-pointer">
+                  −
+                </button>
+                <input type="number" id="in-halfDozens-${item.id}" min="0" value="0" oninput="recalculateTotals()"
+                  class="w-9 text-center bg-transparent text-base font-extrabold text-[#1c1917] focus:outline-none" />
+                <button type="button" onclick="adjustQty('${item.id}', 'halfDozens', 1)"
+                  aria-label="Mais meia dúzia de ${escapeHtml(item.name)}"
+                  class="w-10 h-10 rounded-xl bg-amber-600 text-white active:bg-amber-700 active:scale-95 font-extrabold text-lg flex items-center justify-center shadow-2xs cursor-pointer">
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    function adjustQty(id, field, delta) {
+      const input = document.getElementById(`in-${field}-${id}`);
+      if (!input) return;
+      const currentVal = parseInt(input.value, 10) || 0;
+      input.value = Math.max(0, currentVal + delta);
+      recalculateTotals();
+    }
+
+    function resetCatalogQuantities() {
+      SALGADOS_CATALOG.forEach(item => {
+        document.getElementById(`in-dozens-${item.id}`).value = 0;
+        document.getElementById(`in-halfDozens-${item.id}`).value = 0;
+      });
+      document.getElementById('order-extra').value = 0;
+      recalculateTotals();
+    }
+
+    function toggleFloatingDrawer() {
+      isDrawerOpen = !isDrawerOpen;
+      const drawer = document.getElementById('floating-drawer');
+      const chevron = document.getElementById('drawer-chevron');
+      if (isDrawerOpen) {
+        drawer.classList.remove('hidden');
+        chevron.textContent = '▼ Fechar';
+      } else {
+        drawer.classList.add('hidden');
+        chevron.textContent = '▲ Ver';
+      }
+    }
+
+    function recalculateTotals() {
+      let subtotal = 0;
+      let totalUnits = 0;
+      let selectedTypesCount = 0;
+      const drawerLines = [];
+
+      SALGADOS_CATALOG.forEach(item => {
+        const dozens = Math.max(0, parseInt(document.getElementById(`in-dozens-${item.id}`).value, 10) || 0);
+        const halfDozens = Math.max(0, parseInt(document.getElementById(`in-halfDozens-${item.id}`).value, 10) || 0);
+
+        const rowTotal = (dozens * item.dozenPrice) + (halfDozens * item.halfDozenPrice);
+        const rowUnits = (dozens * 12) + (halfDozens * 6);
+
+        subtotal += rowTotal;
+        totalUnits += rowUnits;
+
+        const cardEl = document.getElementById(`salgado-card-${item.id}`);
+        const badgeEl = document.getElementById(`card-badge-${item.id}`);
+
+        if (rowUnits > 0) {
+          selectedTypesCount++;
+          cardEl.className = 'bg-amber-50/60 rounded-2xl border-2 border-amber-500 p-3.5 shadow-xs transition-all';
+          badgeEl.classList.remove('hidden');
+          badgeEl.textContent = `${eurFormatter.format(rowTotal)} (${rowUnits} un.)`;
+
+          const parts = [];
+          if (dozens > 0) parts.push(`${dozens} dz`);
+          if (halfDozens > 0) parts.push(`${halfDozens}×½ dz`);
+          drawerLines.push(`
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate"><strong class="text-amber-300">${parts.join(' + ')}</strong> ${escapeHtml(item.name)}</span>
+              <span class="font-bold text-white shrink-0">${eurFormatter.format(rowTotal)}</span>
+            </div>
+          `);
+        } else {
+          cardEl.className = 'bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs transition-all';
+          badgeEl.classList.add('hidden');
+        }
+      });
+
+      const extraVal = parseFloat(document.getElementById('order-extra').value) || 0;
+      const finalTotal = Math.max(0, subtotal + extraVal);
+      const totalDozens = (totalUnits / 12).toLocaleString('pt-PT', { maximumFractionDigits: 1 });
+
+      document.getElementById('catalog-active-badge').textContent =
+        selectedTypesCount === 1 ? '1 selecionado' : `${selectedTypesCount} selecionados`;
+      document.getElementById('floating-units-text').textContent = `${totalUnits} un. (${totalDozens} dz)`;
+      document.getElementById('floating-total-price').textContent = eurFormatter.format(finalTotal);
+
+      const drawerContainer = document.getElementById('floating-drawer-items');
+      if (drawerLines.length === 0 && extraVal === 0) {
+        drawerContainer.innerHTML = '<p class="text-stone-400 italic">Nenhum salgado escolhido ainda.</p>';
+      } else {
+        let html = drawerLines.join('');
+        if (extraVal !== 0) {
+          html += `
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-700/70 text-stone-300">
+              <span>Taxa Entrega / Extra</span>
+              <span class="font-bold text-white">${eurFormatter.format(extraVal)}</span>
+            </div>
+          `;
+        }
+        drawerContainer.innerHTML = html;
+      }
+    }
+
+    // =========================================================================
+    // GUARDAR, EDITAR E DUPLICAR ENCOMENDAS
+    // =========================================================================
+    function submitOrderMobile() {
+      const customer = document.getElementById('customer-name').value.trim();
+      const dateVal = document.getElementById('order-date').value;
+      const timeVal = document.getElementById('order-time').value;
+      const status = document.getElementById('order-status').value;
+      const extra = parseFloat(document.getElementById('order-extra').value) || 0;
+      const notes = document.getElementById('order-notes').value.trim();
+
+      if (!customer) {
+        showToast('Escreva o nome do cliente primeiro.', '⚠️');
+        const nameInput = document.getElementById('customer-name');
+        nameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => nameInput.focus(), 300);
+        return;
+      }
+
+      if (!dateVal || !timeVal) {
+        showToast('Indique a data e a hora do pedido.', '⚠️');
+        return;
+      }
+
+      const items = [];
+      SALGADOS_CATALOG.forEach(item => {
+        const dozens = Math.max(0, parseInt(document.getElementById(`in-dozens-${item.id}`).value, 10) || 0);
+        const halfDozens = Math.max(0, parseInt(document.getElementById(`in-halfDozens-${item.id}`).value, 10) || 0);
+
+        if (dozens > 0 || halfDozens > 0) {
+          items.push({
+            id: item.id,
+            name: item.name,
+            dozens,
+            halfDozens,
+            dozenPrice: item.dozenPrice,
+            halfDozenPrice: item.halfDozenPrice
+          });
+        }
+      });
+
+      if (items.length === 0) {
+        showToast('Adicione pelo menos 1 dúzia ou meia dúzia.', '⚠️');
+        return;
+      }
+
+      const datetime = `${dateVal}T${timeVal}`;
+
+      if (editingOrderId) {
+        const idx = orders.findIndex(o => o.id === editingOrderId);
+        if (idx !== -1) {
+          orders[idx] = {
+            ...orders[idx],
+            customer,
+            datetime,
+            status,
+            extra,
+            notes,
+            items
+          };
+        }
+        showToast(`Pedido de ${customer} atualizado!`, '✅');
+        cancelEdit(true);
+      } else {
+        const newOrder = {
+          id: 'ord-' + Date.now(),
+          customer,
+          datetime,
+          status,
+          extra,
+          notes,
+          items
+        };
+        orders.unshift(newOrder);
+        showToast(`Pedido de ${customer} guardado!`, '✅');
+        resetFormInputs();
+      }
+
+      if (isDrawerOpen) toggleFloatingDrawer();
+      saveOrders();
+      refreshAll();
+    }
+
+    function resetFormInputs() {
+      document.getElementById('customer-name').value = '';
+      document.getElementById('order-status').value = 'Pendente';
+      document.getElementById('order-notes').value = '';
+      setCurrentDateTime();
+      resetCatalogQuantities();
+    }
+
+    function editOrder(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+
+      resetCatalogQuantities();
+      editingOrderId = order.id;
+
+      document.getElementById('customer-name').value = order.customer;
+      const [datePart, timePart] = order.datetime.split('T');
+      if (datePart) document.getElementById('order-date').value = datePart;
+      if (timePart) document.getElementById('order-time').value = timePart.slice(0, 5);
+      document.getElementById('order-status').value = order.status;
+      document.getElementById('order-extra').value = order.extra || 0;
+      document.getElementById('order-notes').value = order.notes || '';
+
+      order.items.forEach(item => {
+        const dozEl = document.getElementById(`in-dozens-${item.id}`);
+        const halfEl = document.getElementById(`in-halfDozens-${item.id}`);
+        if (dozEl) dozEl.value = item.dozens || 0;
+        if (halfEl) halfEl.value = item.halfDozens || 0;
+      });
+
+      document.getElementById('edit-mode-banner').classList.remove('hidden');
+      document.getElementById('edit-mode-customer').textContent = order.customer;
+      document.getElementById('floating-save-label').textContent = 'Atualizar Encomenda';
+
+      recalculateTotals();
+      switchTab('nova');
+    }
+
+    function cancelEdit(resetFields = true) {
+      editingOrderId = null;
+      document.getElementById('edit-mode-banner').classList.add('hidden');
+      document.getElementById('floating-save-label').textContent = 'Guardar Encomenda';
+      document.getElementById('header-subtitle').textContent = 'Nova encomenda rápida';
+      if (resetFields) resetFormInputs();
+    }
+
+    function duplicateOrder(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+
+      cancelEdit(false);
+      resetCatalogQuantities();
+
+      document.getElementById('customer-name').value = order.customer;
+      setCurrentDateTime();
+      document.getElementById('order-status').value = 'Pendente';
+      document.getElementById('order-extra').value = order.extra || 0;
+      document.getElementById('order-notes').value = order.notes || '';
+
+      order.items.forEach(item => {
+        const dozEl = document.getElementById(`in-dozens-${item.id}`);
+        const halfEl = document.getElementById(`in-halfDozens-${item.id}`);
+        if (dozEl) dozEl.value = item.dozens || 0;
+        if (halfEl) halfEl.value = item.halfDozens || 0;
+      });
+
+      recalculateTotals();
+      switchTab('nova');
+      showToast('Pedido duplicado! Confirme a data e guarde.', '📋');
+    }
+
+    function cycleOrderStatus(id) {
+      const idx = orders.findIndex(o => o.id === id);
+      if (idx === -1) return;
+
+      const cycle = ['Pendente', 'Em Preparação', 'Concluída'];
+      const current = orders[idx].status;
+      const nextIndex = (cycle.indexOf(current) + 1) % cycle.length;
+      const nextStatus = cycle[nextIndex];
+
+      orders[idx].status = nextStatus;
+      saveOrders();
+      refreshAll();
+
+      const labelMap = {
+        'Pendente': 'Pendente',
+        'Em Preparação': 'Em preparação',
+        'Concluída': 'Entregue / Pago'
+      };
+      showToast(`Estado: ${labelMap[nextStatus] || nextStatus}`, '🔄');
+    }
+
+    // =========================================================================
+    // SEPARADOR 'PEDIDOS': FILTROS E CARTÕES MOBILE
+    // =========================================================================
+    function renderStatusFilterPills() {
+      const container = document.getElementById('status-pills-container');
+      container.innerHTML = '';
+
+      STATUS_FILTER_OPTIONS.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = currentStatusFilter === opt.value;
+        btn.className = isActive
+          ? 'px-3.5 py-2 rounded-full bg-amber-600 text-white text-xs font-bold whitespace-nowrap shadow-2xs transition cursor-pointer'
+          : 'px-3.5 py-2 rounded-full bg-white border border-stone-200 text-stone-600 hover:text-[#1c1917] text-xs font-semibold whitespace-nowrap transition cursor-pointer';
+        btn.textContent = opt.label;
+        btn.onclick = () => {
+          currentStatusFilter = opt.value;
+          renderStatusFilterPills();
+          renderOrdersList();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderOrdersList() {
+      const search = document.getElementById('search-orders').value.toLowerCase().trim();
+      const periodFilter = document.getElementById('filter-period').value;
+      const thisWeekMonday = getMonday(new Date())?.getTime();
+
+      const filtered = [...orders]
+        .sort((a, b) => new Date(b.datetime) - new Date(a.datetime))
+        .filter(order => {
+          if (currentStatusFilter !== 'ALL' && order.status !== currentStatusFilter) return false;
+
+          if (periodFilter === 'THIS_WEEK') {
+            const ordMonday = getMonday(order.datetime)?.getTime();
+            if (ordMonday !== thisWeekMonday) return false;
+          } else if (periodFilter === 'OPEN_ONLY') {
+            if (order.status !== 'Pendente' && order.status !== 'Em Preparação') return false;
+          }
+
+          if (!search) return true;
+          const itemsStr = order.items.map(i => i.name.toLowerCase()).join(' ');
+          return (
+            order.customer.toLowerCase().includes(search) ||
+            itemsStr.includes(search) ||
+            (order.notes && order.notes.toLowerCase().includes(search))
+          );
+        });
+
+      document.getElementById('orders-list-count').textContent =
+        filtered.length === 1 ? '1 pedido' : `${filtered.length} pedidos`;
+
+      const container = document.getElementById('orders-mobile-cards');
+      const emptyState = document.getElementById('empty-orders-state');
+      const emptyTitle = document.getElementById('empty-orders-title');
+      const emptyDesc = document.getElementById('empty-orders-desc');
+
+      container.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        if (orders.length === 0) {
+          emptyTitle.textContent = 'Ainda não tem encomendas registadas';
+          emptyDesc.textContent = 'Comece agora a registar os seus pedidos de salgados. Tudo fica guardado automaticamente no seu dispositivo.';
+        } else {
+          emptyTitle.textContent = 'Nenhum pedido corresponde ao filtro';
+          emptyDesc.textContent = 'Limpe a pesquisa ou mude o filtro acima para ver outros pedidos.';
+        }
+        return;
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      filtered.forEach(order => {
+        const { total, units } = computeOrderMetrics(order);
+        const dt = new Date(order.datetime);
+        const dateStr = isNaN(dt) ? order.datetime : dateFormatter.format(dt);
+        const timeStr = order.datetime.split('T')[1]?.slice(0, 5) || '';
+
+        const statusConfig = {
+          'Pendente': {
+            label: 'Pendente',
+            classes: 'bg-blue-50 text-blue-700 border-blue-200'
+          },
+          'Em Preparação': {
+            label: 'Em preparação',
+            classes: 'bg-amber-50 text-amber-800 border-amber-300'
+          },
+          'Concluída': {
+            label: 'Entregue / Pago',
+            classes: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          },
+          'Cancelada': {
+            label: 'Cancelado',
+            classes: 'bg-rose-50 text-rose-700 border-rose-200'
+          }
+        }[order.status] || { label: order.status, classes: 'bg-stone-100 text-stone-700 border-stone-200' };
+
+        const itemsPills = order.items.map(item => {
+          const parts = [];
+          if (item.dozens > 0) parts.push(`${item.dozens} dz`);
+          if (item.halfDozens > 0) parts.push(`½ dz`);
+          return `<span class="inline-flex items-center gap-1 bg-stone-100 text-[#1c1917] text-xs font-medium px-2.5 py-1 rounded-lg">
+            <strong class="text-amber-800 font-extrabold">${parts.join('+')}</strong> ${escapeHtml(item.name)}
+          </span>`;
+        }).join('');
+
+        const card = document.createElement('article');
+        card.className = 'bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs space-y-3';
+
+        card.innerHTML = `
+          <!-- Cabeçalho do Cartão: Cliente + Data/Hora + Pílula Clicável de Estado -->
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h3 class="font-extrabold text-[#1c1917] text-base leading-tight truncate">
+                ${escapeHtml(order.customer)}
+              </h3>
+              <p class="text-xs font-semibold text-amber-700 mt-0.5">
+                📅 ${dateStr} às ${timeStr}
+              </p>
+            </div>
+
+            <button type="button" onclick="cycleOrderStatus('${order.id}')" title="Toque para mudar o estado"
+              class="shrink-0 px-2.5 py-1.5 rounded-full border text-[11px] font-extrabold ${statusConfig.classes} active:scale-95 transition cursor-pointer">
+              ${statusConfig.label} ↻
+            </button>
+          </div>
+
+          <!-- Lista Resumida dos Salgados -->
+          <div class="flex flex-wrap gap-1.5">
+            ${itemsPills}
+          </div>
+
+          ${order.notes ? `
+            <p class="text-xs text-stone-600 bg-stone-50 px-3 py-2 rounded-xl border border-stone-100">
+              📝 ${escapeHtml(order.notes)}
+            </p>
+          ` : ''}
+
+          <!-- Rodapé: Total + Botões de Ação Táteis -->
+          <div class="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-semibold text-stone-400 block">${units} salgados</span>
+              <span class="text-lg font-extrabold text-[#1c1917]">${eurFormatter.format(total)}</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="editOrder('${order.id}')"
+                class="h-10 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs flex items-center gap-1 active:scale-95 transition cursor-pointer">
+                <span>Editar</span>
+              </button>
+
+              <button type="button" onclick="duplicateOrder('${order.id}')"
+                class="h-10 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs flex items-center gap-1 active:scale-95 transition cursor-pointer">
+                <span>Duplicar</span>
+              </button>
+
+              <button type="button" onclick="confirmDeleteOrder('${order.id}')" aria-label="Eliminar pedido"
+                class="w-10 h-10 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center active:scale-95 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // SEPARADOR 'RESUMO': KPIS, GRÁFICO SEMANAL E RANKING DOS MAIS VENDIDOS
+    // =========================================================================
+    function computeOrderMetrics(order) {
+      let subtotal = 0;
+      let units = 0;
+
+      order.items.forEach(item => {
+        const d = item.dozens || 0;
+        const h = item.halfDozens || 0;
+        subtotal += (d * item.dozenPrice) + (h * item.halfDozenPrice);
+        units += (d * 12) + (h * 6);
+      });
+
+      const total = Math.max(0, subtotal + (order.extra || 0));
+      return { subtotal, total, units };
+    }
+
+    function refreshAll() {
+      updateKPIs();
+      updateTopSalgadosRanking();
+      if (activeTab === 'resumo') {
+        updateWeeklyChart();
+      }
+      renderOrdersList();
+    }
+
+    function updateKPIs() {
+      let totalRevenue = 0;
+      let totalUnits = 0;
+      let activeCount = 0;
+      let openCount = 0;
+
+      orders.forEach(order => {
+        if (order.status === 'Cancelada') return;
+        activeCount++;
+        const { total, units } = computeOrderMetrics(order);
+        totalRevenue += total;
+        totalUnits += units;
+
+        if (order.status === 'Pendente' || order.status === 'Em Preparação') {
+          openCount++;
+        }
+      });
+
+      const avgTicket = activeCount > 0 ? totalRevenue / activeCount : 0;
+      const dozensEq = (totalUnits / 12).toLocaleString('pt-PT', { maximumFractionDigits: 1 });
+
+      document.getElementById('kpi-revenue').textContent = eurFormatter.format(totalRevenue);
+      document.getElementById('kpi-orders').textContent = activeCount;
+      document.getElementById('kpi-pending-badge').textContent = `${openCount} pend.`;
+      document.getElementById('kpi-ticket').textContent = eurFormatter.format(avgTicket);
+      document.getElementById('kpi-items').textContent = `${totalUnits} un.`;
+      document.getElementById('kpi-dozens').textContent = `${dozensEq} dúzias`;
+
+      // Atualizar badge na barra inferior
+      const navBadge = document.getElementById('nav-pending-badge');
+      if (openCount > 0) {
+        navBadge.textContent = openCount;
+        navBadge.classList.remove('hidden');
+      } else {
+        navBadge.classList.add('hidden');
+      }
+    }
+
+    function updateTopSalgadosRanking() {
+      const totalsById = new Map();
+      SALGADOS_CATALOG.forEach(item => {
+        totalsById.set(item.id, { name: item.name, units: 0, revenue: 0 });
+      });
+
+      orders.forEach(order => {
+        if (order.status === 'Cancelada') return;
+        order.items.forEach(item => {
+          const entry = totalsById.get(item.id) || { name: item.name, units: 0, revenue: 0 };
+          const d = item.dozens || 0;
+          const h = item.halfDozens || 0;
+          entry.units += (d * 12) + (h * 6);
+          entry.revenue += (d * item.dozenPrice) + (h * item.halfDozenPrice);
+          totalsById.set(item.id, entry);
+        });
+      });
+
+      const ranked = Array.from(totalsById.values())
+        .filter(x => x.units > 0)
+        .sort((a, b) => b.units - a.units);
+
+      const container = document.getElementById('top-salgados-ranking');
+      if (ranked.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-3 space-y-2">
+            <p class="text-xs text-stone-500">Ainda sem salgados vendidos para classificar.</p>
+            <button type="button" onclick="switchTab('nova')"
+              class="text-xs font-extrabold text-amber-700 hover:underline cursor-pointer">
+              + Registar Primeira Encomenda
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const maxUnits = ranked[0].units || 1;
+      container.innerHTML = ranked.map((item, idx) => {
+        const pct = Math.max(8, Math.round((item.units / maxUnits) * 100));
+        const dz = (item.units / 12).toLocaleString('pt-PT', { maximumFractionDigits: 1 });
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-[#1c1917] truncate pr-2">
+                <span class="text-amber-700 font-extrabold mr-1">#${idx + 1}</span> ${escapeHtml(item.name)}
+              </span>
+              <span class="font-extrabold text-[#1c1917] shrink-0">${item.units} un. <span class="text-stone-400 font-medium">(${dz} dz)</span></span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-stone-100 overflow-hidden">
+              <div class="h-full rounded-full bg-amber-600" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getMonday(dateObj) {
+      const d = new Date(dateObj);
+      if (isNaN(d.getTime())) return null;
+      const day = d.getDay();
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+      const monday = new Date(d.setDate(diff));
+      monday.setHours(0, 0, 0, 0);
+      return monday;
+    }
+
+    function formatWeekSpan(monday) {
+      const sunday = new Date(monday);
+      sunday.setDate(sunday.getDate() + 6);
+      const mStr = monday.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' }).replace('.', '');
+      const sStr = sunday.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' }).replace('.', '');
+      return `${mStr}–${sStr}`;
+    }
+
+    function setChartMetric(metric) {
+      currentChartMetric = metric;
+
+      const map = {
+        revenue: document.getElementById('metric-btn-revenue'),
+        orders: document.getElementById('metric-btn-orders'),
+        items: document.getElementById('metric-btn-items')
+      };
+
+      Object.entries(map).forEach(([key, btn]) => {
+        if (key === metric) {
+          btn.className = 'py-2 rounded-lg text-xs font-bold bg-white text-amber-800 shadow-2xs transition cursor-pointer';
+        } else {
+          btn.className = 'py-2 rounded-lg text-xs font-bold text-stone-600 transition cursor-pointer';
+        }
+      });
+
+      updateWeeklyChart();
+    }
+
+    function updateWeeklyChart() {
+      const activeOrders = orders.filter(o => o.status !== 'Cancelada');
+      const chartEmptyBanner = document.getElementById('chart-empty-banner');
+      const chartCanvasWrapper = document.getElementById('chart-canvas-wrapper');
+      const highlightEl = document.getElementById('chart-summary-highlight');
+
+      if (activeOrders.length === 0) {
+        chartEmptyBanner.classList.remove('hidden');
+        chartCanvasWrapper.classList.add('hidden');
+        highlightEl.textContent = 'Melhor semana: ainda sem vendas registadas';
+        if (weeklyChart) {
+          weeklyChart.destroy();
+          weeklyChart = null;
+        }
+        return;
+      }
+
+      chartEmptyBanner.classList.add('hidden');
+      chartCanvasWrapper.classList.remove('hidden');
+
+      const weeksMap = new Map();
+      const currentMonday = getMonday(new Date());
+
+      for (let i = 4; i >= 0; i--) {
+        const w = new Date(currentMonday);
+        w.setDate(w.getDate() - i * 7);
+        weeksMap.set(w.getTime(), {
+          monday: w,
+          label: formatWeekSpan(w),
+          revenue: 0,
+          orders: 0,
+          items: 0
+        });
+      }
+
+      activeOrders.forEach(order => {
+        const monday = getMonday(order.datetime);
+        if (!monday) return;
+
+        const key = monday.getTime();
+        if (!weeksMap.has(key)) {
+          weeksMap.set(key, {
+            monday,
+            label: formatWeekSpan(monday),
+            revenue: 0,
+            orders: 0,
+            items: 0
+          });
+        }
+
+        const bucket = weeksMap.get(key);
+        const { total, units } = computeOrderMetrics(order);
+        bucket.revenue += total;
+        bucket.orders += 1;
+        bucket.items += units;
+      });
+
+      const sortedWeeks = Array.from(weeksMap.values())
+        .sort((a, b) => a.monday - b.monday)
+        .slice(-6);
+
+      const labels = sortedWeeks.map(w => w.label);
+      const dataValues = sortedWeeks.map(w => w[currentChartMetric]);
+
+      const bestWeek = [...sortedWeeks].sort((a, b) => b[currentChartMetric] - a[currentChartMetric])[0];
+      if (bestWeek && bestWeek[currentChartMetric] > 0) {
+        let formattedBest = '';
+        if (currentChartMetric === 'revenue') formattedBest = eurFormatter.format(bestWeek.revenue);
+        else if (currentChartMetric === 'orders') formattedBest = `${bestWeek.orders} pedidos`;
+        else formattedBest = `${bestWeek.items} salgados`;
+
+        highlightEl.textContent = `Melhor semana (${bestWeek.label}): ${formattedBest}`;
+      } else {
+        highlightEl.textContent = 'Melhor semana: ainda sem registos';
+      }
+
+      const colorConfig = {
+        revenue: { bg: '#d97706', hover: '#b45309', label: 'Faturação (€)' },
+        orders: { bg: '#2563eb', hover: '#1d4ed8', label: 'Pedidos' },
+        items: { bg: '#059669', hover: '#047857', label: 'Salgados (un.)' }
+      }[currentChartMetric];
+
+      const canvas = document.getElementById('weeklySalesChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (weeklyChart) weeklyChart.destroy();
+
+      weeklyChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: colorConfig.label,
+            data: dataValues,
+            backgroundColor: colorConfig.bg,
+            hoverBackgroundColor: colorConfig.hover,
+            borderRadius: 8,
+            maxBarThickness: 36
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1c1917',
+              padding: 10,
+              cornerRadius: 10,
+              titleFont: { family: 'Inter', size: 12, weight: 'bold' },
+              bodyFont: { family: 'Inter', size: 12 },
+              callbacks: {
+                title: items => `Semana: ${items[0].label}`,
+                label: ctxItem => {
+                  const val = ctxItem.parsed.y;
+                  if (currentChartMetric === 'revenue') return ` Faturação: ${eurFormatter.format(val)}`;
+                  if (currentChartMetric === 'orders') return ` Pedidos: ${val}`;
+                  return ` Salgados: ${val} un.`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                font: { family: 'Inter', size: 10, weight: '600' },
+                color: '#57534e'
+              }
+            },
+            y: {
+              beginAtZero: true,
+              border: { display: false },
+              grid: { color: '#f5f5f4' },
+              ticks: {
+                font: { family: 'Inter', size: 10 },
+                color: '#78716c',
+                precision: 0,
+                callback: val => currentChartMetric === 'revenue' ? `${val}€` : val
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // MODAIS, BACKUPS (CSV / JSON), LIMPEZA DUPLA & DOWNLOAD HTML STANDALONE
+    // =========================================================================
+    function openModal(title, body, confirmLabel, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').textContent = body;
+      const btn = document.getElementById('modal-confirm-btn');
+      btn.textContent = confirmLabel;
+      btn.onclick = () => {
+        closeModal();
+        // Pequeno atraso para permitir abrir uma segunda confirmação sequencial se necessário
+        setTimeout(() => onConfirm(), 120);
+      };
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmDeleteOrder(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+      openModal(
+        'Eliminar Pedido',
+        `Tem a certeza que pretende eliminar o pedido de "${order.customer}"?`,
+        'Eliminar',
+        () => {
+          orders = orders.filter(o => o.id !== id);
+          if (editingOrderId === id) cancelEdit();
+          saveOrders();
+          refreshAll();
+          showToast('Pedido eliminado.', '🗑️');
+        }
+      );
+    }
+
+    // Confirmação dupla para limpar todos os dados de produção
+    function confirmClearAllDataStep1() {
+      if (orders.length === 0) {
+        showToast('Não existem dados para limpar.', 'ℹ️');
+        return;
+      }
+
+      openModal(
+        'Limpar Todos os Dados (1/2)',
+        `Tem atualmente ${orders.length} encomenda(s) guardada(s). Recomendamos exportar um Backup JSON antes de apagar. Deseja avançar?`,
+        'Sim, continuar',
+        () => {
+          confirmClearAllDataStep2();
+        }
+      );
+    }
+
+    function confirmClearAllDataStep2() {
+      openModal(
+        'Confirmação Final (2/2)',
+        'Esta ação apaga permanentemente todas as encomendas e estatísticas deste dispositivo. Confirmar eliminação total?',
+        'Apagar Tudo',
+        () => {
+          orders = [];
+          cancelEdit();
+          saveOrders();
+          refreshAll();
+          showToast('Todos os dados foram apagados.', '🧹');
+        }
+      );
+    }
+
+    function exportCSV() {
+      if (orders.length === 0) {
+        showToast('Não existem pedidos para exportar.', '⚠️');
+        return;
+      }
+
+      const headers = ['Data/Hora', 'Cliente', 'Estado', 'Salgados', 'Total Unidades', 'Extra (€)', 'Total Final (€)', 'Observações'];
+      const rows = orders.map(order => {
+        const { total, units } = computeOrderMetrics(order);
+        const itemsText = order.items.map(i => {
+          const p = [];
+          if (i.dozens > 0) p.push(`${i.dozens} dz`);
+          if (i.halfDozens > 0) p.push(`${i.halfDozens}x1/2 dz`);
+          return `${p.join('+')} ${i.name}`;
+        }).join(' | ');
+
+        return [
+          order.datetime.replace('T', ' '),
+          `"${order.customer.replace(/"/g, '""')}"`,
+          order.status,
+          `"${itemsText.replace(/"/g, '""')}"`,
+          units,
+          (order.extra || 0).toFixed(2).replace('.', ','),
+          total.toFixed(2).replace('.', ','),
+          `"${(order.notes || '').replace(/"/g, '""')}"`
+        ].join(';');
+      });
+
+      const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+      triggerDownload(csv, 'text/csv;charset=utf-8;', `encomendas_salgados_${new Date().toISOString().slice(0, 10)}.csv`);
+      showToast('Ficheiro CSV exportado!', '📥');
+    }
+
+    function exportBackupJSON() {
+      const payload = {
+        app: 'Salgados Artesanais',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        orders
+      };
+      const jsonStr = JSON.stringify(payload, null, 2);
+      triggerDownload(jsonStr, 'application/json;charset=utf-8;', `backup_salgados_${new Date().toISOString().slice(0, 10)}.json`);
+      showToast('Cópia de segurança JSON guardada!', '💾');
+    }
+
+    function triggerImportJSON() {
+      const input = document.getElementById('import-json-input');
+      input.value = '';
+      input.click();
+    }
+
+    function handleImportJSONFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedOrders = Array.isArray(parsed) ? parsed : parsed?.orders;
+
+          if (!Array.isArray(importedOrders)) {
+            showToast('Ficheiro JSON inválido.', '⚠️');
+            return;
+          }
+
+          // Validar estrutura mínima de cada encomenda
+          const validOrders = importedOrders.filter(o =>
+            o && typeof o.customer === 'string' && typeof o.datetime === 'string' && Array.isArray(o.items)
+          );
+
+          if (validOrders.length === 0 && importedOrders.length > 0) {
+            showToast('Nenhuma encomenda válida encontrada no ficheiro.', '⚠️');
+            return;
+          }
+
+          openModal(
+            'Restaurar Cópia de Segurança',
+            `Foram encontradas ${validOrders.length} encomenda(s) no ficheiro. Pretende substituir os dados atuais por este backup?`,
+            'Importar Backup',
+            () => {
+              orders = validOrders;
+              cancelEdit();
+              saveOrders();
+              refreshAll();
+              showToast(`${validOrders.length} encomenda(s) importada(s)!`, '✅');
+            }
+          );
+        } catch (err) {
+          console.error('Erro ao ler JSON:', err);
+          showToast('Não foi possível ler o ficheiro JSON.', '⚠️');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /**
+     * Descarrega a própria página HTML limpa e autocontida como ficheiro `index.html`
+     * pronto a publicar em qualquer alojamento web gratuito (Netlify Drop, Tiiny.host, GitHub Pages, etc.).
+     */
+    function downloadStandaloneHTML() {
+      try {
+        // Clonar o documento atual para limpar estados dinâmicos transitórios antes de serializar
+        const clonedDoc = document.documentElement.cloneNode(true);
+
+        // Limpar href dinâmico de blob do manifest para ser regenerado limpo no arranque
+        const manifestEl = clonedDoc.querySelector('#pwa-manifest');
+        if (manifestEl) manifestEl.setAttribute('href', '');
+
+        // Garantir que o toast e modal estão fechados no ficheiro exportado
+        const toastEl = clonedDoc.querySelector('#toast');
+        if (toastEl) {
+          toastEl.classList.add('-translate-y-6', 'opacity-0');
+        }
+        const modalEl = clonedDoc.querySelector('#confirm-modal');
+        if (modalEl) {
+          modalEl.classList.add('hidden');
+          modalEl.classList.remove('flex');
+        }
+
+        // Limpar gráficos renderizados em canvas para evitar duplicação no load
+        const chartCanvas = clonedDoc.querySelector('#weeklySalesChart');
+        if (chartCanvas) {
+          chartCanvas.removeAttribute('style');
+          chartCanvas.removeAttribute('width');
+          chartCanvas.removeAttribute('height');
+        }
+
+        const fullHtml = '<!DOCTYPE html>\n' + clonedDoc.outerHTML;
+        triggerDownload(fullHtml, 'text/html;charset=utf-8;', 'index.html');
+        showToast('Ficheiro index.html descarregado!', '🌐');
+      } catch (err) {
+        console.error('Erro ao gerar index.html:', err);
+        showToast('Erro ao descarregar o ficheiro index.html.', '⚠️');
+      }
+    }
+
+    function triggerDownload(content, mimeType, filename) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    let toastTimer = null;
+    function showToast(message, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = message;
+      document.getElementById('toast-icon').textContent = icon;
+
+      toast.classList.remove('-translate-y-6', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('-translate-y-6', 'opacity-0');
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
